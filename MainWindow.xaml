@@ -4,142 +4,202 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Генератор писем DOCX"
-        Height="820"
-        Width="1080"
+        Title="Генератор писем DOCX - ЛР3"
+        Height="900"
+        Width="1400"
         WindowStartupLocation="CenterScreen"
-        Background="#F3F4F8">
+        Background="#F8F9FB"
+        TextOptions.TextFormattingMode="Display">
     <Window.Resources>
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="#1F2937" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="13" />
         </Style>
 
         <Style TargetType="TextBox">
-            <Setter Property="Margin" Value="0,6,0,16" />
+            <Setter Property="Margin" Value="0,4,0,12" />
             <Setter Property="Padding" Value="10,8" />
             <Setter Property="BorderBrush" Value="#CBD5E1" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="#1F2937" />
         </Style>
 
         <Style TargetType="Button">
             <Setter Property="Background" Value="#0F766E" />
             <Setter Property="Foreground" Value="White" />
-            <Setter Property="Padding" Value="16,10" />
+            <Setter Property="Padding" Value="14,8" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Margin" Value="0,8,0,0" />
+            <Setter Property="Margin" Value="0,6,0,0" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="#1F2937" />
+            <Setter Property="Padding" Value="16,10" />
+        </Style>
+
+        <Style x:Key="ErrorBorder" TargetType="Border">
+            <Setter Property="BorderBrush" Value="#DC2626" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="#FEE2E2" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+
+        <Style x:Key="SectionGroupBox" TargetType="GroupBox">
+            <Setter Property="BorderBrush" Value="#D7DEE8" />
+            <Setter Property="Foreground" Value="#0F766E" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Margin" Value="0,0,0,16" />
         </Style>
     </Window.Resources>
 
-    <Grid>
-        <Grid.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#F3F4F8" Offset="0" />
-                <GradientStop Color="#E8F1F2" Offset="1" />
-            </LinearGradientBrush>
-        </Grid.Background>
+    <DockPanel Background="#F8F9FB">
+        <!-- Верхняя панель статуса и действий -->
+        <Border DockPanel.Dock="Top" Background="White" BorderBrush="#E5E7EB" BorderThickness="0,0,0,1" Padding="20,12">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button Content="Создать DOCX" Click="CreateDocumentButton_Click" Width="140" Margin="0,0,8,0" />
+                    <Button Content="Очистить форму" Click="ClearFormButton_Click" Width="120" Background="#6B7280" />
+                </StackPanel>
+                <TextBlock x:Name="StatusTextBlock" Text="Готово к заполнению" Foreground="#059669" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <Grid Margin="28">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.2*" />
-                    <ColumnDefinition Width="0.8*" />
-                </Grid.ColumnDefinitions>
+        <!-- Основной контент -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1*" MaxWidth="520" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-                <Border Grid.Column="0"
-                        Background="White"
-                        CornerRadius="20"
-                        Padding="28"
-                        Margin="0,0,18,0"
-                        BorderBrush="#D7DEE8"
-                        BorderThickness="1">
-                    <StackPanel>
-                        <TextBlock Text="Автоматическая генерация письма" FontSize="30" FontWeight="Bold" Margin="0,0,0,6" />
-                        <TextBlock Text="Заполните поля, и приложение подставит значения в шаблон DOCX через DocumentFormat.OpenXml." Foreground="#4B5563" TextWrapping="Wrap" Margin="0,0,0,24" />
+            <!-- Левая панель с формой (вкладки) -->
+            <Border Grid.Column="0" Background="White" Margin="12" CornerRadius="8" BorderBrush="#E5E7EB" BorderThickness="1">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <TabControl Margin="0">
+                        <!-- Вкладка: Отправитель -->
+                        <TabItem Header="📤 Отправитель">
+                            <StackPanel Margin="20,16">
+                                <TextBlock Text="Информация об отправителе" FontSize="16" FontWeight="Bold" Margin="0,0,0,16" />
 
-                        <TextBlock Text="Должность адресата" FontWeight="SemiBold" />
-                        <TextBox x:Name="RecipientPostTextBox" Text="Генеральному директору" />
+                                <TextBlock Text="Должность отправителя *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <TextBox x:Name="SenderPostTextBox" 
+                                         Text="Президента мира"
+                                         TextChanged="OnFormChanged"
+                                         Tag="SenderPost" />
 
-                        <TextBlock Text="ФИО адресата" FontWeight="SemiBold" />
-                        <TextBox x:Name="RecipientNameTextBox" Text="Магомедову Магомеда Магомедовичу" />
-
-                        <TextBlock Text="Имя для обращения" FontWeight="SemiBold" />
-                        <TextBox x:Name="RecipientGreetingTextBox" Text="Иван Иванович" />
-
-                        <TextBlock Text="Должность отправителя" FontWeight="SemiBold" />
-                        <TextBox x:Name="SenderPostTextBox" Text="Конкурсного управляющего" />
-
-                        <TextBlock Text="ФИО отправителя" FontWeight="SemiBold" />
-                        <TextBox x:Name="SenderNameTextBox" Text="Амирбекова Э.Н." />
-
-                        <TextBlock Text="Тема письма" FontWeight="SemiBold" />
-                        <TextBox x:Name="SubjectTextBox" Text="Уведомление о задолженности" />
-
-                        <TextBlock Text="Текст письма" FontWeight="SemiBold" />
-                        <TextBox x:Name="LetterBodyTextBox"
-                                 AcceptsReturn="True"
-                                 TextWrapping="Wrap"
-                                 VerticalScrollBarVisibility="Auto"
-                                 Height="180"
-                                 Text="Сообщаем Вам, что в документах организации выявлена задолженность. Просим в установленный срок предоставить письменный ответ и погасить задолженность. В случае отказа материалы будут переданы для дальнейшего рассмотрения." />
-                        <TextBlock Text="Приложения к письму" FontWeight="SemiBold" />
-                        <TextBlock Text="Добавьте одно или несколько приложений: заголовок, текст и при необходимости число листов." Foreground="#4B5563" TextWrapping="Wrap" Margin="0,0,0,8" />
-                        <TextBlock Text="Заголовок приложения" FontWeight="SemiBold" />
-                        <TextBox x:Name="AppendixTitleTextBox" />
-                        <TextBlock Text="Текст приложения" FontWeight="SemiBold" />
-                        <TextBox x:Name="AppendixBodyTextBox"
-                                 AcceptsReturn="True"
-                                 TextWrapping="Wrap"
-                                 VerticalScrollBarVisibility="Auto"
-                                 Height="120" />
-                        <TextBlock Text="Листов (необязательно)" FontWeight="SemiBold" />
-                        <TextBox x:Name="AppendixPagesTextBox" Width="120" />
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <Button Content="Добавить приложение" Click="AddAppendixButton_Click" Width="180" Margin="0,0,8,0" />
-                            <Button Content="Очистить приложения" Click="ClearAppendicesButton_Click" Width="170" Background="#334155" />
-                        </StackPanel>
-                        <TextBlock Text="Добавленные приложения" FontWeight="SemiBold" />
-                        <ListBox x:Name="AppendicesListBox" Height="120" Margin="0,6,0,16" BorderBrush="#CBD5E1" BorderThickness="1" />
-
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <StackPanel Width="220" Margin="0,0,16,0">
-                                <TextBlock Text="Дата письма" FontWeight="SemiBold" />
-                                <DatePicker x:Name="LetterDatePicker" />
+                                <TextBlock Text="ФИО отправителя *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <TextBox x:Name="SenderNameTextBox" 
+                                         Text="Черныша Амирбекова Эльдара.Н."
+                                         TextChanged="OnFormChanged"
+                                         Tag="SenderName" />
                             </StackPanel>
+                        </TabItem>
 
-                            <StackPanel VerticalAlignment="Bottom">
-                                <Button Content="Создать DOCX" Click="CreateDocumentButton_Click" Width="180" />
+                        <!-- Вкладка: Получатель -->
+                        <TabItem Header="📥 Получатель">
+                            <StackPanel Margin="20,16">
+                                <TextBlock Text="Информация о получателе" FontSize="16" FontWeight="Bold" Margin="0,0,0,16" />
+
+                                <TextBlock Text="Должность адресата *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <TextBox x:Name="RecipientPostTextBox" 
+                                         Text="Генеральному директору"
+                                         TextChanged="OnFormChanged"
+                                         Tag="RecipientPost" />
+
+                                <TextBlock Text="ФИО адресата *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <TextBox x:Name="RecipientNameTextBox" 
+                                         Text="Магомедову Магомеду Магомедовичу"
+                                         TextChanged="OnFormChanged"
+                                         Tag="RecipientName" />
+
+                                <TextBlock Text="Имя для обращения *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <TextBox x:Name="RecipientGreetingTextBox" 
+                                         Text="Магомед Магомедович"
+                                         TextChanged="OnFormChanged"
+                                         Tag="RecipientGreeting" />
                             </StackPanel>
-                        </StackPanel>
+                        </TabItem>
 
-                        <TextBlock x:Name="StatusTextBlock" Margin="0,18,0,0" Foreground="#0F766E" FontWeight="SemiBold" Text="Шаблон создаётся автоматически при первом запуске." TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
+                        <!-- Вкладка: Письмо -->
+                        <TabItem Header="📝 Письмо">
+                            <StackPanel Margin="20,16">
+                                <TextBlock Text="Основное содержание письма" FontSize="16" FontWeight="Bold" Margin="0,0,0,16" />
 
-                <Border Grid.Column="1"
-                        Background="White"
-                        CornerRadius="20"
-                        Padding="24"
-                        BorderBrush="#D7DEE8"
-                        BorderThickness="1">
-                    <StackPanel>
-                        <TextBlock Text="Поддерживаемые плейсхолдеры" FontSize="20" FontWeight="Bold" Margin="0,0,0,12" />
-                        <StackPanel>
-                            <TextBlock Text="{}{RECIPIENT_POST} - должность адресата" Margin="0,4,0,0" />
-                            <TextBlock Text="{}{RECIPIENT_NAME} - ФИО адресата" Margin="0,4,0,0" />
-                            <TextBlock Text="{}{RECIPIENT_GREETING} - имя для обращения" Margin="0,4,0,0" />
-                            <TextBlock Text="{}{SENDER_POST} - должность отправителя" Margin="0,4,0,0" />
-                            <TextBlock Text="{}{SENDER_NAME} - ФИО отправителя" Margin="0,4,0,0" />
-                            <TextBlock Text="{}{LETTER_SUBJECT} - тема письма" Margin="0,4,0,0" />
-                            <TextBlock Text="{}{LETTER_BODY} - основной текст письма" Margin="0,4,0,0" />
-                            <TextBlock Text="{}{LETTER_DATE} - дата письма" Margin="0,4,0,0" />
-                            <TextBlock Text="Приложения - формируются автоматически по списку" Margin="0,4,0,0" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-            </Grid>
-        </ScrollViewer>
-    </Grid>
+                                <TextBlock Text="Дата письма" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <DatePicker x:Name="LetterDatePicker" Margin="0,0,0,12" />
+
+                                <TextBlock Text="Тема письма *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <TextBox x:Name="SubjectTextBox" 
+                                         Text="Уведомление о задолженности"
+                                         TextChanged="OnFormChanged"
+                                         Tag="Subject" />
+
+                                <TextBlock Text="Текст письма *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <TextBox x:Name="LetterBodyTextBox"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto"
+                                         Height="150"
+                                         Text="Сообщаем Вам, что в документах организации выявлена задолженность. Просим в установленный срок предоставить письменный ответ и погасить задолженность. В случае отказа материалы будут переданы для дальнейшего рассмотрения."
+                                         TextChanged="OnFormChanged"
+                                         Tag="LetterBody" />
+                            </StackPanel>
+                        </TabItem>
+
+                        <!-- Вкладка: Приложения -->
+                        <TabItem Header="📎 Приложения">
+                            <StackPanel Margin="20,16">
+                                <TextBlock Text="Приложения к письму" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
+
+                                <GroupBox Style="{StaticResource SectionGroupBox}" Header="Добавить новое приложение">
+                                    <StackPanel>
+                                        <TextBlock Text="Заголовок приложения *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                        <TextBox x:Name="AppendixTitleTextBox" TextChanged="OnFormChanged" />
+
+                                        <TextBlock Text="Текст приложения *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                        <TextBox x:Name="AppendixBodyTextBox"
+                                                 AcceptsReturn="True"
+                                                 TextWrapping="Wrap"
+                                                 VerticalScrollBarVisibility="Auto"
+                                                 Height="100"
+                                                 TextChanged="OnFormChanged" />
+
+                                        <TextBlock Text="Листов (необязательно)" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                        <TextBox x:Name="AppendixPagesTextBox" TextChanged="OnFormChanged" />
+
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <Button Content="Добавить" Click="AddAppendixButton_Click" Width="100" Margin="0,0,8,0" />
+                                            <Button Content="Очистить поля" Click="ClearAppendixFieldsButton_Click" Width="100" Background="#9CA3AF" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </GroupBox>
+
+                                <TextBlock Text="Добавленные приложения" FontWeight="SemiBold" Margin="0,16,0,8" />
+                                <ListBox x:Name="AppendicesListBox" Height="140" BorderBrush="#CBD5E1" BorderThickness="1" Background="#FAFBFC" />
+                                
+                                <Button Content="Удалить выбранное" Click="RemoveAppendixButton_Click" Width="150" Margin="0,8,0,0" Background="#DC2626" />
+                                <Button Content="Очистить все" Click="ClearAppendicesButton_Click" Width="150" Margin="0,8,0,0" Background="#6B7280" />
+                            </StackPanel>
+                        </TabItem>
+                    </TabControl>
+                </ScrollViewer>
+            </Border>
+
+            <!-- Правая панель с предпросмотром -->
+            <Border Grid.Column="1" Background="White" Margin="12" CornerRadius="8" BorderBrush="#E5E7EB" BorderThickness="1">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="📋 Предпросмотр письма" FontSize="14" FontWeight="Bold" Margin="20,16,20,12" />
+                    <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto">
+                        <WebBrowser x:Name="PreviewBrowser" Margin="12,0,12,12" MinHeight="400" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
 </Window>

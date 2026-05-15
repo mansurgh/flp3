@@ -2,7 +2,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Windows;
+using System.Windows.Controls;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
@@ -20,12 +22,110 @@ public partial class MainWindow : Window
 {
     private readonly LetterTemplateService templateService = new();
     private readonly List<LetterAppendix> appendices = new();
+    private readonly LetterValidator validator = new();
 
     public MainWindow()
     {
         InitializeComponent();
         LetterDatePicker.SelectedDate = DateTime.Today;
         RefreshAppendicesListBox();
+        
+        // Отложенное обновление предпросмотра после полной инициализации
+        Dispatcher.Invoke(() => UpdatePreview(), System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    private void OnFormChanged(object sender, TextChangedEventArgs e)
+    {
+        if (PreviewBrowser != null)
+        {
+            UpdatePreview();
+        }
+    }
+
+    private void UpdatePreview()
+    {
+        if (PreviewBrowser == null || StatusTextBlock == null)
+            return;
+
+        try
+        {
+            string html = GeneratePreviewHtml();
+            string htmlPath = Path.Combine(Path.GetTempPath(), "preview.html");
+            File.WriteAllText(htmlPath, html, Encoding.UTF8);
+            PreviewBrowser.Navigate(new Uri(htmlPath));
+        }
+        catch (Exception ex)
+        {
+            StatusTextBlock.Text = $"⚠ Ошибка предпросмотра: {ex.Message}";
+        }
+    }
+
+    private string GeneratePreviewHtml()
+    {
+        string recipientPost = RecipientPostTextBox?.Text.Trim() ?? "";
+        string recipientName = RecipientNameTextBox?.Text.Trim() ?? "";
+        string recipientGreeting = RecipientGreetingTextBox?.Text.Trim() ?? "";
+        string senderPost = SenderPostTextBox?.Text.Trim() ?? "";
+        string senderName = SenderNameTextBox?.Text.Trim() ?? "";
+        string subject = SubjectTextBox?.Text.Trim() ?? "";
+        string body = LetterBodyTextBox?.Text.Trim() ?? "";
+        string dateStr = (LetterDatePicker?.SelectedDate ?? DateTime.Today).ToString("dd.MM.yyyy");
+
+        string appendicesHtml = "";
+        if (appendices.Count > 0)
+        {
+            appendicesHtml = $"<h3 style='margin-top: 30px;'>Приложения:</h3><ul>";
+            for (int i = 0; i < appendices.Count; i++)
+            {
+                appendicesHtml += $"<li>{appendices[i].ToListLine(i + 1)}</li>";
+            }
+            appendicesHtml += "</ul>";
+        }
+
+        return $@"<!DOCTYPE html>
+<html>
+<head>
+    <meta charset='utf-8'>
+    <style>
+        body {{ font-family: 'Times New Roman', serif; line-height: 1.5; margin: 40px; color: #333; }}
+        .header {{ text-align: center; margin-bottom: 40px; font-weight: bold; }}
+        .recipient {{ text-align: right; margin-bottom: 30px; }}
+        .meta {{ margin-bottom: 20px; }}
+        .greeting {{ margin: 20px 0; text-align: center; font-weight: bold; }}
+        .subject {{ font-weight: bold; margin: 20px 0; }}
+        .body {{ text-align: justify; margin: 20px 0; white-space: pre-wrap; }}
+        .error {{ color: #dc2626; margin: 10px 0; padding: 10px; background: #fee2e2; border-radius: 4px; }}
+        .signature {{ margin-top: 40px; text-align: right; }}
+    </style>
+</head>
+<body>
+    <div class='header'>[ ЛОГОТИП ]</div>
+    
+    <div class='recipient'>
+        <div><strong>Кому:</strong></div>
+        <div>{recipientPost}</div>
+        <div>{recipientName}</div>
+        <div style='margin-top: 20px;'><strong>От:</strong></div>
+        <div>{senderPost}</div>
+        <div>{senderName}</div>
+    </div>
+
+    <div class='meta'>{dateStr} № 1-5/29</div>
+
+    <div class='subject'>Тема: {(string.IsNullOrWhiteSpace(subject) ? "<span class='error'>не заполнена</span>" : subject)}</div>
+
+    <div class='greeting'>Уважаемый {(string.IsNullOrWhiteSpace(recipientGreeting) ? "<span class='error'>имя не указано</span>" : recipientGreeting)}!</div>
+
+    <div class='body'>{(string.IsNullOrWhiteSpace(body) ? "<span class='error'>текст не заполнен</span>" : System.Net.WebUtility.HtmlEncode(body) ?? body)}</div>
+
+    {appendicesHtml}
+
+    <div class='signature'>
+        <div style='margin-bottom: 40px;'>_______________________</div>
+        <div>{senderName}</div>
+    </div>
+</body>
+</html>";
     }
 
     private void AddAppendixButton_Click(object sender, RoutedEventArgs e)
@@ -33,9 +133,10 @@ public partial class MainWindow : Window
         string title = AppendixTitleTextBox.Text.Trim();
         string body = AppendixBodyTextBox.Text.Trim();
 
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(body))
+        var errors = validator.ValidateAppendix(title, body);
+        if (errors.Count > 0)
         {
-            StatusTextBlock.Text = "Для приложения заполните заголовок и текст.";
+            StatusTextBlock.Text = $"❌ {string.Join("; ", errors)}";
             return;
         }
 
@@ -48,19 +149,60 @@ public partial class MainWindow : Window
 
         appendices.Add(new LetterAppendix(title, body, pageCount));
         RefreshAppendicesListBox();
-
+        
+        // Очистка полей приложения
         AppendixTitleTextBox.Text = string.Empty;
         AppendixBodyTextBox.Text = string.Empty;
         AppendixPagesTextBox.Text = string.Empty;
 
-        StatusTextBlock.Text = $"Добавлено приложений: {appendices.Count}.";
+        StatusTextBlock.Text = $"✅ Приложение добавлено. Всего: {appendices.Count}";
+        UpdatePreview();
+    }
+
+    private void ClearAppendixFieldsButton_Click(object sender, RoutedEventArgs e)
+    {
+        AppendixTitleTextBox.Text = string.Empty;
+        AppendixBodyTextBox.Text = string.Empty;
+        AppendixPagesTextBox.Text = string.Empty;
+    }
+
+    private void RemoveAppendixButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (AppendicesListBox.SelectedIndex >= 0)
+        {
+            appendices.RemoveAt(AppendicesListBox.SelectedIndex);
+            RefreshAppendicesListBox();
+            StatusTextBlock.Text = $"✅ Приложение удалено. Осталось: {appendices.Count}";
+            UpdatePreview();
+        }
+        else
+        {
+            StatusTextBlock.Text = "❌ Выберите приложение для удаления";
+        }
     }
 
     private void ClearAppendicesButton_Click(object sender, RoutedEventArgs e)
     {
         appendices.Clear();
         RefreshAppendicesListBox();
-        StatusTextBlock.Text = "Список приложений очищен.";
+        StatusTextBlock.Text = "✅ Все приложения удалены";
+        UpdatePreview();
+    }
+
+    private void ClearFormButton_Click(object sender, RoutedEventArgs e)
+    {
+        RecipientPostTextBox.Text = "Генеральному директору";
+        RecipientNameTextBox.Text = "Магомедову Магомеда Магомедовичу";
+        RecipientGreetingTextBox.Text = "Иван Иванович";
+        SenderPostTextBox.Text = "Конкурсного управляющего";
+        SenderNameTextBox.Text = "Амирбекова Э.Н.";
+        SubjectTextBox.Text = "Уведомление о задолженности";
+        LetterBodyTextBox.Text = "Сообщаем Вам, что в документах организации выявлена задолженность. Просим в установленный срок предоставить письменный ответ и погасить задолженность. В случае отказа материалы будут переданы для дальнейшего рассмотрения.";
+        LetterDatePicker.SelectedDate = DateTime.Today;
+        appendices.Clear();
+        RefreshAppendicesListBox();
+        StatusTextBlock.Text = "✅ Форма очищена";
+        UpdatePreview();
     }
 
     private void RefreshAppendicesListBox()
@@ -80,6 +222,21 @@ public partial class MainWindow : Window
     {
         try
         {
+            var errors = validator.ValidateForm(
+                RecipientPostTextBox.Text,
+                RecipientNameTextBox.Text,
+                RecipientGreetingTextBox.Text,
+                SenderPostTextBox.Text,
+                SenderNameTextBox.Text,
+                SubjectTextBox.Text,
+                LetterBodyTextBox.Text);
+
+            if (errors.Count > 0)
+            {
+                StatusTextBlock.Text = $"❌ Ошибки: {string.Join("; ", errors)}";
+                return;
+            }
+
             string templatePath = templateService.EnsureTemplateExists();
 
             SaveFileDialog saveFileDialog = new()
@@ -91,7 +248,7 @@ public partial class MainWindow : Window
 
             if (saveFileDialog.ShowDialog() != true)
             {
-                StatusTextBlock.Text = "Сохранение отменено.";
+                StatusTextBlock.Text = "⚠ Сохранение отменено";
                 return;
             }
 
@@ -111,7 +268,7 @@ public partial class MainWindow : Window
 
             templateService.GenerateDocument(templatePath, saveFileDialog.FileName, replacements, appendicesForDocument);
 
-            StatusTextBlock.Text = $"Документ создан: {saveFileDialog.FileName}";
+            StatusTextBlock.Text = $"✅ Документ создан: {Path.GetFileName(saveFileDialog.FileName)}";
 
             Process.Start(new ProcessStartInfo(saveFileDialog.FileName)
             {
@@ -120,9 +277,60 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Ошибка: {ex.Message}";
+            StatusTextBlock.Text = $"❌ Ошибка: {ex.Message}";
             MessageBox.Show(this, ex.Message, "Не удалось создать документ", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+}
+
+internal sealed class LetterValidator
+{
+    public List<string> ValidateForm(
+        string recipientPost,
+        string recipientName,
+        string recipientGreeting,
+        string senderPost,
+        string senderName,
+        string subject,
+        string letterBody)
+    {
+        var errors = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(recipientPost))
+            errors.Add("Должность адресата не заполнена");
+
+        if (string.IsNullOrWhiteSpace(recipientName))
+            errors.Add("ФИО адресата не заполнено");
+
+        if (string.IsNullOrWhiteSpace(recipientGreeting))
+            errors.Add("Имя для обращения не заполнено");
+
+        if (string.IsNullOrWhiteSpace(senderPost))
+            errors.Add("Должность отправителя не заполнена");
+
+        if (string.IsNullOrWhiteSpace(senderName))
+            errors.Add("ФИО отправителя не заполнено");
+
+        if (string.IsNullOrWhiteSpace(subject))
+            errors.Add("Тема письма не заполнена");
+
+        if (string.IsNullOrWhiteSpace(letterBody))
+            errors.Add("Текст письма не заполнен");
+
+        return errors;
+    }
+
+    public List<string> ValidateAppendix(string title, string body)
+    {
+        var errors = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(title))
+            errors.Add("Заголовок приложения не заполнен");
+
+        if (string.IsNullOrWhiteSpace(body))
+            errors.Add("Текст приложения не заполнен");
+
+        return errors;
     }
 }
 
