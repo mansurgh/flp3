@@ -29,7 +29,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         LetterDatePicker.SelectedDate = DateTime.Today;
         RefreshAppendicesListBox();
-        
+
         // Отложенное обновление предпросмотра после полной инициализации
         Dispatcher.Invoke(() => UpdatePreview(), System.Windows.Threading.DispatcherPriority.Background);
     }
@@ -62,6 +62,15 @@ public partial class MainWindow : Window
 
     private string GeneratePreviewHtml()
     {
+        string logoUri = null;
+        try
+        {
+            string logoPath = Path.Combine(AppContext.BaseDirectory, "logo.png");
+            if (File.Exists(logoPath))
+                logoUri = new Uri(logoPath).AbsoluteUri;
+        }
+        catch { logoUri = null; }
+
         string recipientPost = RecipientPostTextBox?.Text.Trim() ?? "";
         string recipientName = RecipientNameTextBox?.Text.Trim() ?? "";
         string recipientGreeting = RecipientGreetingTextBox?.Text.Trim() ?? "";
@@ -82,6 +91,12 @@ public partial class MainWindow : Window
             appendicesHtml += "</ul>";
         }
 
+        string headerHtml = "<div class='header'>[ ЛОГОТИП ]</div>";
+        if (!string.IsNullOrEmpty(logoUri))
+        {
+            headerHtml = $"<div class='header'><img src='{logoUri}' alt='logo' style='max-height:120px; max-width:360px;' /></div>";
+        }
+
         return $@"<!DOCTYPE html>
 <html>
 <head>
@@ -99,7 +114,7 @@ public partial class MainWindow : Window
     </style>
 </head>
 <body>
-    <div class='header'>[ ЛОГОТИП ]</div>
+    {headerHtml}
     
     <div class='recipient'>
         <div><strong>Кому:</strong></div>
@@ -149,7 +164,7 @@ public partial class MainWindow : Window
 
         appendices.Add(new LetterAppendix(title, body, pageCount));
         RefreshAppendicesListBox();
-        
+
         // Очистка полей приложения
         AppendixTitleTextBox.Text = string.Empty;
         AppendixBodyTextBox.Text = string.Empty;
@@ -192,10 +207,10 @@ public partial class MainWindow : Window
     private void ClearFormButton_Click(object sender, RoutedEventArgs e)
     {
         RecipientPostTextBox.Text = "Генеральному директору";
-        RecipientNameTextBox.Text = "Магомедову Магомеда Магомедовичу";
+        RecipientNameTextBox.Text = "Иванову Ивану Ивановичу";
         RecipientGreetingTextBox.Text = "Иван Иванович";
         SenderPostTextBox.Text = "Конкурсного управляющего";
-        SenderNameTextBox.Text = "Амирбекова Э.Н.";
+        SenderNameTextBox.Text = "Абакаров М.В.";
         SubjectTextBox.Text = "Уведомление о задолженности";
         LetterBodyTextBox.Text = "Сообщаем Вам, что в документах организации выявлена задолженность. Просим в установленный срок предоставить письменный ответ и погасить задолженность. В случае отказа материалы будут переданы для дальнейшего рассмотрения.";
         LetterDatePicker.SelectedDate = DateTime.Today;
@@ -486,7 +501,7 @@ internal sealed class LetterTemplateService
         body.Append(new SectionProperties(
             new PageSize() { Width = 12240U, Height = 15840U },
             new PageMargin() { Top = 900, Right = 900, Bottom = 900, Left = 900, Header = 450U, Footer = 450U, Gutter = 0U }));
-        
+
         // Логотип вверху по центру (узкий)
         body.Append(CreateCenteredLogoBlock(mainDocumentPart));
         body.Append(CreateParagraph(string.Empty, JustificationValues.Center, 12));
